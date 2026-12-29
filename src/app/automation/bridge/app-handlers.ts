@@ -22,14 +22,14 @@ export async function handleActivateDocument(
 type HistoryDirection = 'undo' | 'redo'
 type DocumentStore = AutomationTarget['store']
 
-/** What names the history before its first step, which has no step to name it. */
-const HISTORY_START = 'start'
-
 // The history is shared with the person in the editor, so automation steps back only
 // through its own changes, and only while they are on top. A path being edited or drawn records
 // its last change when undo runs, which would put the person's change on top, and undo drops a
-// drag under way, so it waits for either to end.
+// drag or typing under way, so it waits for them to end.
 function assertNotEditing(store: DocumentStore): void {
+  if (store.state.editingTextId) {
+    throw new Error('Text is being edited in the app; finish it there first')
+  }
   if (store.state.nodeEditState) {
     throw new Error('The document is in vector edit mode; finish editing in the app first')
   }
@@ -60,8 +60,7 @@ function stepHistory({ store }: AutomationTarget, direction: HistoryDirection) {
 /** How many steps were made since `checkpoint`; throws where it is no longer in the history. */
 function stepsSince(store: DocumentStore, checkpoint: string): number {
   const steps = store.undo.stacks.undo
-  // A full history may have dropped its first steps, so its start is no longer known.
-  if (checkpoint === HISTORY_START && steps.length < DEFAULT_HISTORY_LIMIT) return steps.length
+  if (checkpoint === store.undo.originId) return steps.length
   const index = steps.findIndex((step) => step.id === checkpoint)
   if (index !== -1) return steps.length - 1 - index
   throw new Error(
@@ -89,7 +88,7 @@ function undoTo({ store }: AutomationTarget, checkpoint: string) {
 /** Names the document's state now, which `undo` can go back to. */
 export async function handleCheckpoint({ store }: AutomationTarget): Promise<unknown> {
   assertNotEditing(store)
-  return { ok: true, result: { checkpoint: store.undo.peekUndo()?.id ?? HISTORY_START } }
+  return { ok: true, result: { checkpoint: store.undo.peekUndo()?.id ?? store.undo.originId } }
 }
 
 export async function handleUndo(target: AutomationTarget, args: unknown): Promise<unknown> {

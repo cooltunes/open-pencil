@@ -63,6 +63,33 @@ describe('undo and redo', () => {
     expect(opacity()).toBe(0.1)
   })
 
+  test('wait while the user types, which undo would take back', async () => {
+    const tab = createTab()
+    const document_id = tab.id
+    const id = tab.store.createShape('TEXT', 0, 0, 100, 20)
+    const { checkpoint } = (await request('checkpoint', { document_id })).result
+    await request('tool', { document_id, name: 'update_node', args: { id, opacity: 0.5 } })
+    tab.store.startTextEditing(id)
+    await expect(request('undo', { document_id, to: checkpoint })).rejects.toThrow(
+      'Text is being edited in the app'
+    )
+    await expect(request('undo', { document_id })).rejects.toThrow('Text is being edited')
+    expect(tab.store.graph.getNode(id)?.opacity).toBe(0.5)
+  })
+
+  test('a checkpoint before any change names one document’s history', async () => {
+    const [first, second] = [createTab(), createTab()]
+    first.store.undo.clear()
+    const { checkpoint } = (await request('checkpoint', { document_id: first.id })).result
+    await expect(request('undo', { document_id: second.id, to: checkpoint })).rejects.toThrow(
+      'not in the'
+    )
+    first.store.undo.clear()
+    await expect(request('undo', { document_id: first.id, to: checkpoint })).rejects.toThrow(
+      'not in the'
+    )
+  })
+
   test('a checkpoint before any change goes back to the start until steps were dropped', async () => {
     const tab = createTab()
     const document_id = tab.id
