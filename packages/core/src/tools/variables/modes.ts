@@ -45,7 +45,10 @@ function modeName(
   collection: VariableCollection,
   modeId: string
 ): string | null {
-  return selectableModes(graph, collection).find((mode) => mode.modeId === modeId)?.name ?? null
+  return (
+    selectableModes(graph, collection, () => true).find((mode) => mode.modeId === modeId)?.name ??
+    null
+  )
 }
 
 export const setVariableMode = defineTool({

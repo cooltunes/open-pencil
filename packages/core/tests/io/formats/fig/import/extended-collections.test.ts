@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
 
+import { parseFigBuffer } from '@open-pencil/fig'
 import type { NodeChange } from '@open-pencil/kiwi/fig/codec'
 import type { SceneGraph } from '@open-pencil/scene-graph'
 import { expectDefined } from '@open-pencil/test-support/assert'
@@ -123,4 +124,17 @@ test('a document without its file still writes the brand', async () => {
   )
   const [size] = [...saved.variables.values()]
   expect(saved.resolveNumberVariableForNode(layer.id, size.id)).toBe(24)
+})
+
+test('a brand value changed since opening is saved under the record the file has for it', async () => {
+  const graph = await parseFigFile(await brandFile())
+  graph.willChangeCollection(BRAND)
+  const brand = expectDefined(graph.variableCollections.get(BRAND)?.extension, 'Brand')
+  brand.variableOverrides[SIZE][BRAND_LIGHT] = 32
+  const bytes = (await exportFigFile(graph)).slice()
+  const overrides = parseFigBuffer(bytes.buffer).nodeChanges.filter(
+    (record) => record.type === 'VARIABLE_OVERRIDE'
+  )
+  expect(overrides).toHaveLength(1)
+  expect((await parseFigFile(bytes)).resolveNumberVariableForNode(LAYER, SIZE)).toBe(32)
 })

@@ -4,7 +4,7 @@ import type * as Y from 'yjs'
 
 import type { Variable, VariableCollection } from '@open-pencil/scene-graph'
 import {
-  everyVariableIdOf,
+  variableIdsFollowing,
   variableCollectionSchema,
   variableSchema
 } from '@open-pencil/scene-graph/variables'
@@ -170,7 +170,7 @@ export function bindVariableSync({ editor, ydoc, yvariables, ycollections }: Var
     keepCollectionListsLive(collections)
     const scope = new Set(variableIds)
     for (const id of collections) {
-      for (const variableId of everyVariableIdOf(graph(), id)) {
+      for (const variableId of variableIdsFollowing(graph(), id)) {
         scope.add(variableId)
       }
     }

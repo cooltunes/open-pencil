@@ -15,7 +15,7 @@ import {
   type VariableValue
 } from '@open-pencil/scene-graph'
 import { OPEN_PENCIL_PLUGIN_DATA } from '@open-pencil/scene-graph/plugin-data'
-import { everyVariableIdOf, updateTokenExpression } from '@open-pencil/scene-graph/variables'
+import { variableIdsFollowing, updateTokenExpression } from '@open-pencil/scene-graph/variables'
 
 import { installPluginDataMethods, PluginDataMembers } from '#core/figma-api/plugin-data'
 import { parseFigma } from '#core/figma-api/validation'
@@ -380,7 +380,7 @@ export class FigmaVariableCollection extends PluginDataMembers {
       throw new Error('in removeMode: Could not find mode')
     this.#graph.removeMode(collection.id, modeId)
     reconcileVariableLayouts(this.#graph, {
-      variables: everyVariableIdOf(this.#graph, collection.id)
+      variables: variableIdsFollowing(this.#graph, collection.id)
     })
   }
 

@@ -7,6 +7,7 @@ import type {
   SceneNode
 } from '@open-pencil/scene-graph'
 import { withLiveComments } from '@open-pencil/scene-graph/comments'
+import { variableIdsFollowing } from '@open-pencil/scene-graph/variables'
 
 import type { EditorContext } from '#core/editor/types'
 import { computeAllLayouts } from '#core/layout'
@@ -369,18 +370,16 @@ function changedVariableIds(graph: SceneGraph, change: DocumentChange): string[]
   const valued = change.variables.flatMap(({ id, before, after }) =>
     before && after && !isEqual(before.valuesByMode, after.valuesByMode) ? [id] : []
   )
-  const remoded = new Set(
-    change.collections.flatMap(({ id, before, after }) =>
-      before &&
-      after &&
-      (before.defaultModeId !== after.defaultModeId || !isEqual(before.modes, after.modes))
-        ? [id]
-        : []
-    )
+  const remoded = change.collections.flatMap(({ id, before, after }) =>
+    before &&
+    after &&
+    (before.defaultModeId !== after.defaultModeId ||
+      !isEqual(before.modes, after.modes) ||
+      !isEqual(before.extension, after.extension))
+      ? [id]
+      : []
   )
-  const inRemoded = [...graph.variables.values()]
-    .filter((variable) => remoded.has(variable.collectionId))
-    .map(({ id }) => id)
+  const inRemoded = remoded.flatMap((id) => variableIdsFollowing(graph, id))
   return uniq([...valued, ...inRemoded])
 }
 
