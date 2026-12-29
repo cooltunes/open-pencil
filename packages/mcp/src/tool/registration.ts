@@ -18,6 +18,7 @@ import type { RPCJSONObject } from '#mcp/json'
 import { MAX_RESULT_BYTES, fail, ok, resultTooLargeMessage } from '#mcp/result'
 import { normalizedRoots, type MCPRoots } from '#mcp/root'
 import { createDocumentKindTools } from '#mcp/tool/document-kinds'
+import { historyInputs } from '#mcp/tool/history'
 import { readFileInput, withFileInput } from '#mcp/tool/input'
 import { createToolDescriptors, getMCPToolDefinitions } from '#mcp/tool/manifest'
 import { toolAnnotations, type ToolDescriptor, type ToolPolicy } from '#mcp/tool/metadata'
@@ -486,23 +487,20 @@ export function registerTools(mcpServer: McpServer, options: RegisterToolsOption
     }
   )
 
-  for (const command of ['undo', 'redo'] as const) {
-    register(
-      command,
-      { inputSchema: v.strictObject({ ...automationTargetSchema }) },
-      async (args, context) => {
-        try {
-          const { target } = splitAutomationTarget(args)
-          const res = await sendCommand(sendRPC, command, {
-            ...target,
-            agent: agent(context, args)
-          })
-          return ok(withTarget({ ...(res.result as RPCJSONObject | undefined) }, res))
-        } catch (e) {
-          return fail(e)
-        }
+  for (const command of ['checkpoint', 'undo', 'redo'] as const) {
+    register(command, { inputSchema: historyInputs[command] }, async (args, context) => {
+      try {
+        const { target } = splitAutomationTarget(args)
+        const res = await sendCommand(sendRPC, command, {
+          ...target,
+          ...(args.to === undefined ? {} : { to: args.to }),
+          agent: agent(context, args)
+        })
+        return ok(withTarget({ ...(res.result as RPCJSONObject | undefined) }, res))
+      } catch (e) {
+        return fail(e)
       }
-    )
+    })
   }
 
   register('get_settings', { inputSchema: nameOnly }, async () => {

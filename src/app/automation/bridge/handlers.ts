@@ -10,6 +10,7 @@ import {
   handleGetSettings,
   handleListRecentFiles,
   handleRedo,
+  handleCheckpoint,
   handleUndo,
   handleUpdateSettings
 } from '@/app/automation/bridge/app-handlers'
@@ -56,6 +57,7 @@ export function createAutomationCommandHandlers(makeFigma: FigmaFactory, files?:
     save_document: handleSaveFile,
     close_document: handleCloseFile,
     activate_document: handleActivateDocument,
+    checkpoint: handleCheckpoint,
     undo: handleUndo,
     redo: handleRedo
   }

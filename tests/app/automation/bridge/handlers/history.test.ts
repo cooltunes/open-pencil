@@ -27,6 +27,67 @@ describe('undo and redo', () => {
     expect(store.graph.getNode(node)?.opacity).toBe(0.5)
   })
 
+  test('undo goes back to a checkpoint in one call', async () => {
+    const tab = createTab()
+    const document_id = tab.id
+    const node = tab.store.createShape('RECTANGLE', 0, 0, 100, 100)
+    const setOpacity = (opacity: number) =>
+      request('tool', { document_id, name: 'update_node', args: { id: node, opacity } })
+    const mark = async () => (await request('checkpoint', { document_id })).result.checkpoint
+    const opacity = () => tab.store.graph.getNode(node)?.opacity
+
+    await setOpacity(0.9)
+    const checkpoint = await mark()
+    expect((await request('undo', { document_id, to: checkpoint })).result).toEqual({
+      applied: false,
+      label: null,
+      undone: 0
+    })
+    await setOpacity(0.5)
+    await setOpacity(0.2)
+    expect((await request('undo', { document_id, to: checkpoint })).result).toMatchObject({
+      applied: true,
+      undone: 2
+    })
+    expect(opacity()).toBe(0.9)
+
+    await setOpacity(0.4)
+    tab.store.updateNodeWithUndo(node, { opacity: 0.3 }, 'Set opacity')
+    await setOpacity(0.1)
+    await expect(request('undo', { document_id, to: checkpoint })).rejects.toThrow(
+      'A change since the checkpoint ("Set opacity") was made in the editor'
+    )
+    await expect(request('undo', { document_id, to: 'gone' })).rejects.toThrow(
+      'Checkpoint "gone" is not in the document'
+    )
+    expect(opacity()).toBe(0.1)
+  })
+
+  test('a checkpoint before any change goes back to the start until steps were dropped', async () => {
+    const tab = createTab()
+    const document_id = tab.id
+    tab.store.undo.clear()
+    const { checkpoint } = (await request('checkpoint', { document_id })).result
+    const create = () =>
+      request('tool', {
+        document_id,
+        name: 'create_shape',
+        args: { type: 'RECTANGLE', x: 0, y: 0, width: 40, height: 40 }
+      })
+    await create()
+    await request('undo', { document_id, to: checkpoint })
+    expect(tab.store.undo.canUndo).toBe(false)
+
+    await create()
+    const step = tab.store.undo.stacks.undo[0]
+    tab.store.undo.load({
+      undo: Array.from({ length: 201 }, () => ({ label: step.label, changes: [] })),
+      redo: []
+    })
+    await expect(request('undo', { document_id, to: checkpoint })).rejects.toThrow('not in the')
+    expect(tab.store.undo.stacks.undo).toHaveLength(200)
+  })
+
   test('refuse to undo or redo a change made in the editor', async () => {
     const tab = createTab()
     const store = tab.store
