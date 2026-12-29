@@ -13,14 +13,15 @@ import {
 import { omit } from 'es-toolkit/object'
 import * as v from 'valibot'
 
-import type { DocumentKind, SceneNode } from '@open-pencil/scene-graph'
+import type { DocumentKind, SceneNode, TextLength } from '@open-pencil/scene-graph'
 import {
   MAX_FONT_SIZE,
   MAX_LAYOUT_ANGLE,
   MAX_SKEW,
   MAX_LAYOUT_FACTOR,
   MAX_LAYOUT_LENGTH,
-  MAX_LAYOUT_SPACING
+  MAX_LAYOUT_SPACING,
+  MAX_TEXT_LENGTH
 } from '@open-pencil/scene-graph/layout'
 import { errorMessage } from '@open-pencil/std/errors'
 import { MINUTE_MS } from '@open-pencil/std/timing'
@@ -308,6 +309,38 @@ export function layoutSkew(description: string) {
 /** A font size in pixels, which text layout shapes and measures at. */
 export function layoutFontSize(description: string) {
   return boundedNumber(description, 1, MAX_FONT_SIZE)
+}
+
+/** A letter spacing in pixels or a percent of the font size; read it with `textLength`. */
+export function letterSpacingInput() {
+  return v.pipe(
+    v.union([
+      v.pipe(v.number(), v.minValue(-MAX_TEXT_LENGTH), v.maxValue(MAX_TEXT_LENGTH)),
+      v.pipe(v.string(), v.regex(/^-?\d{1,4}(\.\d+)?%?$/, 'Expected pixels or a percent like 2%'))
+    ]),
+    v.description('Letter spacing: pixels (0.5) or a percent of the font size ("2%")')
+  )
+}
+
+/** A line height in pixels, a percent of the font size, or automatic; read it with `textLength`. */
+export function lineHeightInput() {
+  return v.pipe(
+    v.union([
+      v.pipe(v.number(), v.minValue(0), v.maxValue(MAX_TEXT_LENGTH)),
+      v.pipe(
+        v.string(),
+        v.regex(/^(auto|\d{1,4}(\.\d+)?%?)$/, 'Expected pixels, a percent like 150%, or auto')
+      )
+    ]),
+    v.description('Line height: pixels (24), a percent of the font size ("150%"), or "auto"')
+  )
+}
+
+/** What a `letterSpacingInput` or `lineHeightInput` gives, null for `auto`. */
+export function textLength(input: number | string): TextLength | null {
+  if (input === 'auto') return null
+  const unit = String(input).endsWith('%') ? 'PERCENT' : 'PIXELS'
+  return { unit, value: Number.parseFloat(String(input)) }
 }
 
 export const positionInputs = {
