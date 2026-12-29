@@ -17,6 +17,7 @@ import {
 import { recordInstanceOverride } from '@open-pencil/scene-graph/instances'
 
 import { assertNodeEditable } from '#core/editor/capabilities'
+import { boundTextEdit } from '#core/editor/components/authoring/bound-text'
 import { assertTextFontsLoaded } from '#core/figma-api/fonts/loaded'
 import { textAutoResizeChanges } from '#core/layout/text/auto-resize'
 import type { MarkdownReader } from '#core/text/markdown'
@@ -33,6 +34,8 @@ function editNode(graph: SceneGraph, node: SceneNode, changes: Partial<SceneNode
   )
   graph.updateNode(node.id, changes)
   recordInstanceOverride(graph, node.id, changed)
+  if (changes.text !== undefined && changed.includes('text'))
+    boundTextEdit(graph, node.id, changes.text)?.()
 }
 
 function direction(value: string): LayoutDirection & TextDirection {

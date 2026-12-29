@@ -19,6 +19,7 @@ import { appendAll, insertAll } from '@open-pencil/std/arrays'
 import { errorMessage } from '@open-pencil/std/errors'
 
 import { assertNodeEditable } from '#core/editor/capabilities'
+import { boundTextEdit } from '#core/editor/components/authoring/bound-text'
 import type { FigmaAPI } from '#core/figma-api'
 import { prepareFollowedFieldEdit } from '#core/figma-api/accessors/utils'
 import { graphOf } from '#core/figma-api/graph'
@@ -222,6 +223,7 @@ function commitUpdate(graph: SceneGraph, update: NodeUpdate): void {
   if (node && movesLayer(update)) prepareFollowedFieldEdit(graph, node, null, 'relative-transform')
   graph.updateNode(update.id, update.fields)
   recordInstanceOverride(graph, update.id, Object.keys(update.fields))
+  if (update.fields.text !== undefined) boundTextEdit(graph, update.id, update.fields.text)?.()
   for (const field of update.unbind) graph.unbindVariable(update.id, field)
   for (const [field, variableId] of Object.entries(update.bind)) {
     graph.bindVariable(update.id, field, variableId)

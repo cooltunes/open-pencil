@@ -3,10 +3,9 @@ import { resolveComponentPropertyValue } from '@open-pencil/scene-graph/componen
 import { canCreateInstance } from '@open-pencil/scene-graph/instances'
 
 import { recordEdit } from '#core/editor/history/edit'
-import { pathTextEditChanges } from '#core/editor/text/path-edit'
 import type { EditorContext } from '#core/editor/types'
-import { textAutoResizeChanges } from '#core/layout/text/auto-resize'
 
+import { componentPropertyTextChanges } from './bound-text'
 import type { ExposableComponentField } from './context'
 
 type Patch = (id: string, changes: Partial<SceneNode>, label: string) => void
@@ -26,19 +25,6 @@ export function acceptsComponentPropertyValue(
     !!node.parentId &&
     canCreateInstance(graph, target.id, node.parentId)
   )
-}
-
-export function componentPropertyTextChanges(
-  graph: SceneGraph,
-  node: SceneNode,
-  value: string
-): Partial<SceneNode> {
-  const changes = { text: value }
-  return {
-    ...changes,
-    ...textAutoResizeChanges(graph, node, changes),
-    ...pathTextEditChanges(node, changes)
-  }
 }
 
 export function createAuthoringValueActions(ctx: EditorContext, patch: Patch) {

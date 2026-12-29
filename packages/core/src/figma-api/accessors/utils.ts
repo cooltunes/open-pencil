@@ -18,6 +18,7 @@ import { claimSlotContent, slotScope, type SlotScope } from '@open-pencil/scene-
 import { regionFillChanges } from '@open-pencil/scene-graph/vector-network'
 
 import { assertNodeEditable } from '#core/editor/capabilities'
+import { boundTextEdit } from '#core/editor/components/authoring/bound-text'
 import { bindGraph, graphOf } from '#core/figma-api/graph'
 import { flushPendingComponentSync } from '#core/figma-api/pending-sync'
 import type { NodeProxyHost } from '#core/figma-api/proxy'
@@ -213,6 +214,7 @@ export function applyLayerChanges(
   g.updateNode(id, edit)
   if (recordOverrides) recordInstanceOverride(g, id, claimed)
   else refreshInstanceOverrideValues(g, id, claimed)
+  if (edit.text !== undefined && changed.includes('text')) boundTextEdit(g, id, edit.text)?.()
   // A group follows where its layers sit; a boolean's result follows any change to its layers.
   if (Object.keys(edit).some((key) => GEOMETRY_FIELDS.has(key))) {
     fitGroupsAround(g, g.getNode(id)?.parentId, fitOptions)
