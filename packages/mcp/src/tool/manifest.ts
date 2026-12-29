@@ -104,9 +104,18 @@ export function createToolDescriptors(filesystemEnabled: boolean): ToolDescripto
       enabled: true
     },
     {
+      name: 'checkpoint',
+      description:
+        'Name the document as it is now, before a run of changes, so undo can go back to it in one call. Changes nothing.',
+      effect: 'read',
+      availability: 'default',
+      capabilities: ['document:read'],
+      enabled: true
+    },
+    {
       name: 'undo',
       description:
-        "Undo the newest change made through MCP or the CLI in a document. Fails if the newest change was made in the editor, so the user's work is never reverted.",
+        "Undo the newest change made through MCP or the CLI in a document. Pass a checkpoint as to and every change since it is undone. Fails if a change to undo was made in the editor, so the user's work is never reverted.",
       effect: 'write',
       availability: 'default',
       capabilities: ['document:write'],
