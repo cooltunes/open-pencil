@@ -33,6 +33,36 @@ describe('mutation layout reconciliation', () => {
     expect(parent.width).toBe(60)
   })
 
+  test('leaves other pages as they are when a page is added, moved, or removed', async () => {
+    const graph = new SceneGraph()
+    const page = pageId(graph)
+    const row = graph.createNode('FRAME', page, { layoutMode: 'HORIZONTAL', width: 400 })
+    // The second icon of a set whose first has not loaded yet, where the file saved it.
+    const icon = graph.createNode('COMPONENT', row.id, { x: 288, width: 24, height: 24 })
+    const { runMutationWithLayout } = createLayoutRunner(() => graph)
+
+    const { result: added } = await runMutationWithLayout(() => graph.addPage('Check'))
+    expect(icon.x).toBe(288)
+    await runMutationWithLayout(() => graph.insertChildAt(added.id, graph.rootId, 0))
+    expect(icon.x).toBe(288)
+    await runMutationWithLayout(() => graph.deleteNode(added.id))
+    expect(icon.x).toBe(288)
+  })
+
+  test('lays out the page an edit adds with its layers', async () => {
+    const graph = new SceneGraph()
+    const { runMutationWithLayout } = createLayoutRunner(() => graph)
+    const { result: row } = await runMutationWithLayout(() => {
+      const frame = graph.createNode('FRAME', graph.addPage('Check').id, {
+        layoutMode: 'HORIZONTAL',
+        primaryAxisSizing: 'HUG'
+      })
+      graph.createNode('RECTANGLE', frame.id, { width: 40, height: 20 })
+      return frame
+    })
+    expect(row.width).toBe(40)
+  })
+
   test('reflows old and new parents after reparenting', async () => {
     const graph = new SceneGraph()
     const page = pageId(graph)

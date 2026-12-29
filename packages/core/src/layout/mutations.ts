@@ -37,9 +37,16 @@ export function createLayoutRunner(getGraph: () => SceneGraph) {
     }
   }
 
+  /**
+   * The outermost layers an edit touched. The document is never one: adding, removing, or
+   * reordering a page moves nothing on the others, and laying out a page whose layers have not
+   * all loaded moves the ones that have.
+   */
   function compactLayoutScope(impact: SceneMutationImpact): string[] {
     const graph = getGraph()
-    const candidates = new Set(mutationLayoutScopeIds(impact).filter((id) => graph.getNode(id)))
+    const candidates = new Set(
+      mutationLayoutScopeIds(impact).filter((id) => id !== graph.rootId && graph.getNode(id))
+    )
     return [...candidates].filter((id) => {
       let parentId = graph.getNode(id)?.parentId ?? null
       while (parentId) {
