@@ -1450,6 +1450,15 @@ export interface VariableCollectionMode {
   condition?: string
   /** Where Figma lists the mode, as the file saved it; Figma orders a collection's modes by it. */
   sortPosition?: string
+  /** For an extended collection's mode, the parent's mode it takes values from. */
+  parentModeId?: string
+}
+
+/** What a collection that extends another has of its own, as Figma's `ExtendedVariableCollection`. */
+export interface VariableCollectionExtension {
+  parentCollectionId: string
+  /** The values it gives its parent's variables, by variable, then by its own mode. */
+  variableOverrides: Record<string, Record<string, VariableValue>>
 }
 
 export interface VariableCollection {
@@ -1459,6 +1468,11 @@ export interface VariableCollection {
   modes: VariableCollectionMode[]
   defaultModeId: string
   variableIds: string[]
+  /**
+   * Set on a collection that extends another, such as a brand's over a library's. It holds no
+   * variables: layers set one of its modes for the parent, whose variables then take its values.
+   */
+  extension?: VariableCollectionExtension
   /** Whether publishing the file as a library leaves the collection out; absent means it does not. */
   hiddenFromPublishing?: boolean
   /**

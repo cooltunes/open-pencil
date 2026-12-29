@@ -244,6 +244,7 @@ export function createFigDocumentSession(
       recordInfo ??= figArchiveRecordInfo({
         records: archive.records,
         resources: archive.reader.resources,
+        variableOverrides: archive.reader.variableOverrides,
         slotContent: archive.reader.slotContent,
         blobs: archive.blobs,
         imageHashes: archive.images.map(([hash]) => hash)

@@ -55,7 +55,15 @@ export function extendedCollectionRecords(): NodeChange[] {
       name: 'Brand',
       phase: 'CREATED',
       parentIndex: { guid: page, position: '#' },
-      variableSetModes: [{ id: guid(11), name: 'Light' }]
+      backingVariableSetId: { assetRef: { key: 'theme', version: '1' } },
+      variableSetModes: [
+        {
+          id: guid(11),
+          name: 'Light',
+          parentVariableSetId: { assetRef: { key: 'theme', version: '1' } },
+          parentModeId: guid(10)
+        }
+      ]
     },
     {
       guid: guid(6),
@@ -73,13 +81,15 @@ export function extendedCollectionRecords(): NodeChange[] {
   ]
 }
 
-export async function extendedCollectionFile(): Promise<Uint8Array<ArrayBuffer>> {
+export async function extendedCollectionFile(
+  nodeChanges = extendedCollectionRecords()
+): Promise<Uint8Array<ArrayBuffer>> {
   await initCodec()
   return writeFigArchive({
     schemaDeflated: deflateSync(getSchemaBytes()),
     kiwiData: getCompiledSchema().encodeMessage({
       type: 'NODE_CHANGES',
-      nodeChanges: extendedCollectionRecords()
+      nodeChanges
     }),
     thumbnailPNG: new Uint8Array(),
     metaJSON: '{}'

@@ -41,7 +41,7 @@ export interface UnsupportedVariableExpressionDiagnostic {
   reason: 'unsupported-variable-expression'
 }
 
-/** A value an extended collection gives a variable of the collection it extends, which is not read. */
+/** A value an extended collection gives a variable of the collection it extends, left unread. */
 export interface UnsupportedVariableOverrideDiagnostic {
   sourceId: string
   collectionId: string
@@ -150,7 +150,7 @@ function colorExpression(
   return v.parse(variableColorExpressionSchema, { expression: 'COMPOSE_COLOR', color, opacity })
 }
 
-function modeValues(
+export function modeValues(
   resource: NodeChange,
   modes: readonly string[],
   resolve: ReturnType<typeof createResourceResolver>,
@@ -390,32 +390,8 @@ export interface VariableReadReporters {
    * by a save that has the archive. Without it, such a variable refuses the file.
    */
   onUnsupportedVariableType?: (resource: NodeChange) => void
-  /** A value of an extended collection, which its variable does not take; the file keeps it. */
+  /** A value of an extended collection that cannot be read; the file keeps it. */
   onUnsupportedVariableOverride?: (diagnostic: UnsupportedVariableOverrideDiagnostic) => void
-}
-
-/** Names the collection and variable of each override record by their graph ids. */
-export function reportVariableOverrides(
-  reader: {
-    readonly variableOverrides: readonly NodeChange[]
-    readonly resources: readonly NodeChange[]
-  },
-  { onUnsupportedVariableOverride: report }: VariableReadReporters
-): void {
-  if (!report) return
-  const overrides = reader.variableOverrides
-  if (overrides.length === 0) return
-  const resolve = createResourceResolver(reader.resources)
-  for (const record of overrides) {
-    const collectionId = resolve(record.variableSetID)
-    if (!record.guid || !collectionId) continue
-    report({
-      sourceId: guidToString(record.guid),
-      collectionId,
-      variableId: resolve(record.overriddenVariableId),
-      reason: 'unsupported-variable-override'
-    })
-  }
 }
 
 /** No invented values or fallback collections: unsupported resources remain explicit. */

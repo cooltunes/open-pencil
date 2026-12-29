@@ -9,7 +9,7 @@ import {
   type VariableCollectionMode
 } from '@open-pencil/scene-graph'
 import { isLayerContainer } from '@open-pencil/scene-graph/node-defaults'
-import { collectionsBoundIn } from '@open-pencil/scene-graph/variables'
+import { collectionsBoundIn, selectableModes } from '@open-pencil/scene-graph/variables'
 
 import { MIXED, type MixedValue } from '#vue/controls/node-props/use'
 import {
@@ -50,7 +50,7 @@ export function appliedVariableModes(
 ): AppliedVariableMode[] {
   const applied = [...graph.variableCollections.values()].flatMap((collection) => {
     const mode = Object.hasOwn(variableModes, collection.id)
-      ? modeOption(collection, variableModes[collection.id])
+      ? modeOption(graph, collection, variableModes[collection.id])
       : null
     return mode ? [{ collection, mode }] : []
   })
@@ -66,8 +66,12 @@ export function appliedVariableModes(
   }))
 }
 
-function modeOption(collection: VariableCollection, modeId: string): VariableModeOption | null {
-  const mode = collection.modes.find((candidate) => candidate.modeId === modeId)
+function modeOption(
+  graph: SceneGraph,
+  collection: VariableCollection,
+  modeId: string
+): VariableModeOption | null {
+  const mode = selectableModes(graph, collection).find((candidate) => candidate.modeId === modeId)
   return mode ? { modeId: mode.modeId, name: mode.name } : null
 }
 
@@ -102,7 +106,9 @@ export function variableModeChoices(
     (holders && !collection.deleted) || bound(collection.id) || setsModeIn(targets, collection)
   const listed = [...graph.variableCollections.values()].filter(
     (collection) =>
-      collection.modes.length > 1 &&
+      // Its modes are listed with the collection it extends, which layers set them for.
+      !collection.extension &&
+      selectableModes(graph, collection).length > 1 &&
       offered(collection) &&
       (!isUnusedLibraryCopy(collection, targets) || bound(collection.id))
   )
@@ -124,17 +130,21 @@ export function variableModeChoices(
       name: collection.name,
       label: labels.get(collection.id) ?? collection.name,
       library: isLibraryCollection(collection),
-      modes: collection.modes.map((mode) => ({ modeId: mode.modeId, name: mode.name })),
-      value: shared(targets.map((target) => heldMode(collection, target))),
-      inherited: inherited === MIXED ? null : modeOption(collection, inherited)
+      modes: selectableModes(graph, collection).map(({ modeId, name }) => ({ modeId, name })),
+      value: shared(targets.map((target) => heldMode(graph, collection, target))),
+      inherited: inherited === MIXED ? null : modeOption(graph, collection, inherited)
     }
   })
 }
 
 /** The mode a target sets in a collection, or null (Auto) where it sets none or one since removed. */
-function heldMode(collection: VariableCollection, target: SceneNode): string | null {
+function heldMode(
+  graph: SceneGraph,
+  collection: VariableCollection,
+  target: SceneNode
+): string | null {
   const modeId = target.variableModes[collection.id]
-  return modeId && modeOption(collection, modeId) ? modeId : null
+  return modeId && modeOption(graph, collection, modeId) ? modeId : null
 }
 
 function setsModeIn(targets: SceneNode[], collection: VariableCollection): boolean {
