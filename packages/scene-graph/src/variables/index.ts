@@ -1,6 +1,8 @@
 import { partition, uniq } from 'es-toolkit/array'
-import { omit, omitBy } from 'es-toolkit/object'
+import { mapValues, omit, omitBy } from 'es-toolkit/object'
 import { isEmptyObject } from 'es-toolkit/predicate'
+
+import { appendAll } from '@open-pencil/std/arrays'
 
 import { BLACK } from '../constants'
 import type { SceneGraph } from '../graph'
@@ -75,6 +77,22 @@ export function everyVariableIdOf(graph: SceneGraph, collectionId: string): stri
     ...(graph.variableCollections.get(collectionId)?.variableIds ?? []),
     ...deletedVariablesOf(graph, collectionId).map((variable) => variable.id)
   ]
+}
+
+/**
+ * The variables whose values follow this collection's modes: its own, and for one that extends
+ * another, those of every collection it extends, which take its values.
+ */
+export function variableIdsFollowing(graph: SceneGraph, collectionId: string): string[] {
+  const ids: string[] = []
+  const seen = new Set<string>()
+  let id: string | undefined = collectionId
+  while (id !== undefined && !seen.has(id)) {
+    seen.add(id)
+    appendAll(ids, everyVariableIdOf(graph, id))
+    id = graph.variableCollections.get(id)?.extension?.parentCollectionId
+  }
+  return ids
 }
 
 export function addVariable(graph: SceneGraph, variable: Variable): void {
@@ -224,8 +242,11 @@ export function addMode(
   const collection = graph.variableCollections.get(collectionId)
   if (!collection) return
   graph.willChangeCollection(collectionId)
-  collection.modes.push({ modeId, name })
   const sourceModeId = sourceMode ?? collection.defaultModeId
+  const parentModeId = collection.modes.find((mode) => mode.modeId === sourceModeId)?.parentModeId
+  collection.modes.push({ modeId, name, ...(parentModeId ? { parentModeId } : {}) })
+  for (const values of Object.values(collection.extension?.variableOverrides ?? {}))
+    if (sourceModeId in values) values[modeId] = structuredClone(values[sourceModeId])
   for (const varId of everyVariableIdOf(graph, collectionId)) {
     const variable = graph.variables.get(varId)
     if (!variable) continue
@@ -257,6 +278,12 @@ export function removeMode(graph: SceneGraph, collectionId: string, modeId: stri
   collection.modes = collection.modes.filter((m) => m.modeId !== modeId)
   if (collection.defaultModeId === modeId) {
     collection.defaultModeId = collection.modes[0].modeId
+  }
+  if (collection.extension) {
+    const { variableOverrides } = collection.extension
+    collection.extension.variableOverrides = mapValues(variableOverrides, (values) =>
+      omit(values, [modeId])
+    )
   }
   for (const varId of everyVariableIdOf(graph, collectionId)) {
     const variable = graph.variables.get(varId)

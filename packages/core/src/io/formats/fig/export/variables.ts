@@ -28,6 +28,7 @@ import type {
 import { fractionalPosition, orderKeyBetween } from '@open-pencil/scene-graph/order-keys'
 import {
   everyVariableIdOf,
+  variableIdsFollowing,
   modesDefaultFirst,
   isUnsupportedVariableValue,
   foldFormula,
@@ -118,6 +119,10 @@ export function assignVariableGuids(
 /** Where a write keeps the GUID of the value a collection gives a parent's variable. */
 const overrideKey = (collectionId: string, variableId: string) => `${collectionId}/${variableId}`
 
+function overriddenValues(graph: SceneGraph, collectionId = '', variableId = '') {
+  return graph.variableCollections.get(collectionId)?.extension?.variableOverrides[variableId]
+}
+
 /** What an extended collection's record and modes say of the collection it extends. */
 function extensionFields(
   graph: SceneGraph,
@@ -134,9 +139,11 @@ function extensionFields(
       backingVariableSetId: parentSet,
       isCollectionExtendable: true,
       inheritedVariableIds: {
-        variableIds: parent.variableIds.flatMap((id) => {
+        variableIds: variableIdsFollowing(graph, parent.id).flatMap((id) => {
           const variable = graph.variables.get(id)
-          return variable ? [{ variableId: resourceReference(variable, ids) }] : []
+          return variable && !variable.deleted
+            ? [{ variableId: resourceReference(variable, ids) }]
+            : []
         })
       }
     },
@@ -158,6 +165,22 @@ function resourceReference(
   return key ? { assetRef: { key, version } } : { guid: ids.get(id) ?? stringToGuid(id) }
 }
 
+/** Values by mode as a record holds them. */
+function modeEntries(
+  graph: SceneGraph,
+  values: Variable['valuesByMode'],
+  type: Variable['type'],
+  ids: Map<string, GUID>,
+  modes: Map<string, GUID>
+): NodeChange['variableDataValues'] {
+  return {
+    entries: Object.entries(values).map(([mode, value]) => ({
+      modeID: modes.get(mode) ?? stringToGuid(mode),
+      variableData: variableValueToKiwi(graph, value, type, ids, modes)
+    }))
+  }
+}
+
 /** The values extended collections give their parent's variables, but for those `kept` has. */
 function appendVariableOverrides(
   graph: SceneGraph,
@@ -175,7 +198,7 @@ function appendVariableOverrides(
       const key = overrideKey(collection.id, variableId)
       const guid = ids.get(key)
       const variable = graph.variables.get(variableId)
-      if (kept.has(key) || !guid || !variable) continue
+      if (kept.has(key) || !guid || !variable || Object.keys(values).length === 0) continue
       changes.push({
         guid,
         parentIndex: { guid: parent, position: nextPosition() },
@@ -183,12 +206,7 @@ function appendVariableOverrides(
         phase: 'CREATED',
         variableSetID: { guid: ids.get(collection.id) ?? stringToGuid(collection.id) },
         overriddenVariableId: resourceReference(variable, ids),
-        variableDataValues: {
-          entries: Object.entries(values).map(([mode, value]) => ({
-            modeID: modes.get(mode) ?? stringToGuid(mode),
-            variableData: variableValueToKiwi(graph, value, variable.type, ids, modes)
-          }))
-        }
+        variableDataValues: modeEntries(graph, values, variable.type, ids, modes)
       })
     }
   }
@@ -341,6 +359,39 @@ export function sequentialPositions(start = 0): () => string {
   return () => fractionalPosition(index++)
 }
 
+/** The values extended collections give, and the records the document never read. */
+function appendKeptVariableRecords(
+  graph: SceneGraph,
+  changes: NodeChange[],
+  parent: GUID,
+  ids: Map<string, GUID>,
+  modes: Map<string, GUID>,
+  nextPosition: () => string,
+  unread: readonly FigUnreadVariable[]
+): void {
+  const kept = new Set(
+    unread.flatMap(({ collectionId, variableId }) =>
+      collectionId && variableId ? [overrideKey(collectionId, variableId)] : []
+    )
+  )
+  appendVariableOverrides(graph, changes, parent, ids, modes, nextPosition, kept)
+  for (const { record, collectionId, variableId } of unread) {
+    // One the file already left without a collection stays as it was.
+    if (collectionId && !graph.variableCollections.has(collectionId)) continue
+    const written = structuredClone(record)
+    // A record named its collection as its parent, which the internal canvas now is.
+    if (!written.variableSetID && collectionId)
+      written.variableSetID = { guid: ids.get(collectionId) ?? stringToGuid(collectionId) }
+    // A value the document did read is written as it is now, under the record the file has for it.
+    const values = overriddenValues(graph, collectionId, variableId)
+    const variable = variableId ? graph.variables.get(variableId) : undefined
+    if (values && Object.keys(values).length === 0) continue
+    if (values && variable)
+      written.variableDataValues = modeEntries(graph, values, variable.type, ids, modes)
+    changes.push({ ...written, parentIndex: { guid: parent, position: nextPosition() } })
+  }
+}
+
 /**
  * The document's collections and variables, deleted ones included, then the variable records it
  * never read, which go back as the file saved them unless their collection is gone.
@@ -399,12 +450,7 @@ export function appendVariableNodeChanges(
           ? { assetRef: { key: collection.key, version: collection.version } }
           : { guid },
         variableResolvedType: variable.type,
-        variableDataValues: {
-          entries: Object.entries(variable.valuesByMode).map(([mode, value]) => ({
-            modeID: modes.get(mode) ?? stringToGuid(mode),
-            variableData: variableValueToKiwi(graph, value, variable.type, ids, modes)
-          }))
-        },
+        variableDataValues: modeEntries(graph, variable.valuesByMode, variable.type, ids, modes),
         ...variableMetadataNodeChange(variable, modeKey),
         key: variable.key,
         version: variable.version,
@@ -412,19 +458,5 @@ export function appendVariableNodeChanges(
       })
     }
   }
-  const kept = new Set(
-    unread.flatMap(({ collectionId, variableId }) =>
-      collectionId && variableId ? [overrideKey(collectionId, variableId)] : []
-    )
-  )
-  appendVariableOverrides(graph, changes, parent, ids, modes, nextPosition, kept)
-  for (const { record, collectionId } of unread) {
-    // One the file already left without a collection stays as it was.
-    if (collectionId && !graph.variableCollections.has(collectionId)) continue
-    const written = structuredClone(record)
-    // A record named its collection as its parent, which the internal canvas now is.
-    if (!written.variableSetID && collectionId)
-      written.variableSetID = { guid: ids.get(collectionId) ?? stringToGuid(collectionId) }
-    changes.push({ ...written, parentIndex: { guid: parent, position: nextPosition() } })
-  }
+  appendKeptVariableRecords(graph, changes, parent, ids, modes, nextPosition, unread)
 }

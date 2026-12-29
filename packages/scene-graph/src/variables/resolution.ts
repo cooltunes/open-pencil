@@ -35,19 +35,23 @@ function extendsCollection(
 
 /**
  * The modes a layer can be set to for a collection: its own, then those of the collections that
- * extend it, named after theirs.
+ * extend it, named after theirs. A deleted collection's are left out but for those `isShown`
+ * names, which layers set to them still resolve.
  */
 export function selectableModes(
   graph: SceneGraph,
-  collection: VariableCollection
+  collection: VariableCollection,
+  isShown: (modeId: string) => boolean = () => false
 ): VariableCollectionMode[] {
-  const extended = [...graph.variableCollections.values()].filter(
-    (candidate) => !candidate.deleted && extendsCollection(graph, candidate, collection.id)
+  const extended = [...graph.variableCollections.values()].filter((candidate) =>
+    extendsCollection(graph, candidate, collection.id)
   )
   return [
     ...collection.modes,
-    ...extended.flatMap(({ name, modes }) =>
-      modes.map((mode) => ({ ...mode, name: modes.length > 1 ? `${name} / ${mode.name}` : name }))
+    ...extended.flatMap(({ name, modes, deleted }) =>
+      modes
+        .filter((mode) => !deleted || isShown(mode.modeId))
+        .map((mode) => ({ ...mode, name: modes.length > 1 ? `${name} / ${mode.name}` : name }))
     )
   ]
 }

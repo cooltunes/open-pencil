@@ -22,7 +22,7 @@ export function collectionModeIds(graph: SceneGraph): CollectionModeIds {
   return new Map(
     [...graph.variableCollections.values()].map((collection) => [
       collection.id,
-      new Set(selectableModes(graph, collection).map((mode) => mode.modeId))
+      new Set(selectableModes(graph, collection, () => true).map((mode) => mode.modeId))
     ])
   )
 }

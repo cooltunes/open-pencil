@@ -52,10 +52,15 @@ function readOverride(
 ): boolean {
   const variable = variableId && graph.variables.get(variableId)
   if (!collection?.extension || !variable) return false
+  const modes = collection.modes.map((mode) => mode.modeId)
+  const entries = record.variableDataValues?.entries ?? []
+  // Values only for modes the collection no longer has say nothing.
+  if (entries.length > 0 && !entries.some((entry) => modes.includes(guidToString(entry.modeID))))
+    return true
   try {
     collection.extension.variableOverrides[variable.id] = modeValues(
       { ...record, variableResolvedType: variable.type },
-      collection.modes.map((mode) => mode.modeId),
+      modes,
       resolve,
       onUnsupportedExpression
     )

@@ -71,7 +71,9 @@ function modeOption(
   collection: VariableCollection,
   modeId: string
 ): VariableModeOption | null {
-  const mode = selectableModes(graph, collection).find((candidate) => candidate.modeId === modeId)
+  const mode = selectableModes(graph, collection, () => true).find(
+    (candidate) => candidate.modeId === modeId
+  )
   return mode ? { modeId: mode.modeId, name: mode.name } : null
 }
 
@@ -125,13 +127,16 @@ export function variableModeChoices(
           : collection.defaultModeId
       )
     )
+    const value = shared(targets.map((target) => heldMode(graph, collection, target)))
     return {
       collectionId: collection.id,
       name: collection.name,
       label: labels.get(collection.id) ?? collection.name,
       library: isLibraryCollection(collection),
-      modes: selectableModes(graph, collection).map(({ modeId, name }) => ({ modeId, name })),
-      value: shared(targets.map((target) => heldMode(graph, collection, target))),
+      modes: selectableModes(graph, collection, (modeId) => modeId === value).map(
+        ({ modeId, name }) => ({ modeId, name })
+      ),
+      value,
       inherited: inherited === MIXED ? null : modeOption(graph, collection, inherited)
     }
   })

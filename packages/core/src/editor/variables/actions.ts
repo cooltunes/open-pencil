@@ -11,7 +11,7 @@ import {
   type VariableValue
 } from '@open-pencil/scene-graph'
 import {
-  everyVariableIdOf,
+  variableIdsFollowing,
   tokenExpressionForValue,
   type BindingScope
 } from '@open-pencil/scene-graph/variables'
@@ -80,9 +80,9 @@ export function createVariableActions(ctx: EditorContext) {
     return collection
   }
 
-  /** Every variable in a collection, the ones a change to its modes can reach. */
+  /** The variables a change to a collection's modes can reach. */
   function collectionScope(collectionId: string): BindingScope {
-    return { variables: everyVariableIdOf(ctx.graph, collectionId) }
+    return { variables: variableIdsFollowing(ctx.graph, collectionId) }
   }
 
   function getVariablesByType(type: VariableType) {

@@ -1,4 +1,4 @@
-import { pick } from 'es-toolkit'
+import { mapValues, pick, uniq } from 'es-toolkit'
 
 import type {
   ColorProfile,
@@ -271,6 +271,17 @@ function keepBoundPaints(graph: SceneGraph, variableIds: readonly string[]): voi
   }
 }
 
+/** The values extended collections give color variables, passed through `convert`. */
+function convertedExtensions(graph: SceneGraph, convert: (color: Color) => Color) {
+  return [...graph.variableCollections.values()].flatMap((collection) => {
+    if (!collection.extension) return []
+    const variableOverrides = mapValues(collection.extension.variableOverrides, (values, id) =>
+      graph.variables.get(id)?.type === 'COLOR' ? mappedVariableValues(values, convert) : values
+    )
+    return [{ id: collection.id, extension: collection.extension, variableOverrides }]
+  })
+}
+
 /**
  * Rewrites every stored color in `graph` through `convert`: layers' color fields, page
  * backgrounds, and color variables unless `variables` is false. Returns what it changed.
@@ -301,6 +312,7 @@ export function convertColors(
     variables.set(variable.id, values)
     conversion.variables.set(variable.id, changes)
   }
+  const extensions = withVariables ? convertedExtensions(graph, convert) : []
   for (const node of graph.getAllNodes()) {
     const changes: ColorChanges = new Map()
     const map = recording(convert, changes)
@@ -319,8 +331,16 @@ export function convertColors(
     conversion.layers.set(node.id, changes)
   }
   for (const [id, values] of variables) writeVariableValues(graph, id, values)
-  keepBoundPaints(graph, [...conversion.variables.keys()])
-  reconcileVariableLayouts(graph, { variables: [...conversion.variables.keys()] })
+  for (const { id, extension, variableOverrides } of extensions) {
+    graph.willChangeCollection(id)
+    extension.variableOverrides = variableOverrides
+  }
+  const converted = uniq([
+    ...conversion.variables.keys(),
+    ...extensions.flatMap(({ variableOverrides }) => Object.keys(variableOverrides))
+  ])
+  keepBoundPaints(graph, converted)
+  reconcileVariableLayouts(graph, { variables: converted })
   return conversion
 }
 
