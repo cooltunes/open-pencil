@@ -30,6 +30,7 @@ import {
   withParagraphSpacing
 } from '@open-pencil/scene-graph/text'
 
+import { boundTextEdit } from '#core/editor/components/authoring/bound-text'
 import { lengthOrAuto, letterSpacingLength } from '#core/figma-api/accessors/text/values'
 import { assertTextFontsLoaded } from '#core/figma-api/fonts/loaded'
 import { atLeast, finiteNumberSchema } from '#core/figma-api/schema'
@@ -106,6 +107,7 @@ export function insertCharacters(
   )
   graph.updateNode(node.id, { text, textParagraphs, styleRuns })
   recordInstanceOverride(graph, node.id, ['text', 'textParagraphs', 'styleRuns'])
+  boundTextEdit(graph, node.id, text)?.()
 }
 
 const editPositionSchema = v.pipe(finiteNumberSchema, v.integer(), v.minValue(0))
@@ -146,6 +148,7 @@ export function deleteCharacters(
   const styleRuns = adjustRunsForDelete(node.styleRuns, start, end - start)
   graph.updateNode(node.id, { text, textParagraphs, styleRuns })
   recordInstanceOverride(graph, node.id, ['text', 'textParagraphs', 'styleRuns'])
+  boundTextEdit(graph, node.id, text)?.()
 }
 
 type ListType = TextListOptions['type']

@@ -141,7 +141,7 @@ export const updateNode = defineTool({
       updated.push('name')
     }
     if (args.text !== undefined) {
-      graphOf(figma).updateNode(node.id, { text: args.text })
+      applyLayerChanges(graphOf(figma), args.id, { text: args.text }, figma.groupFitOptions)
       updated.push('text')
     }
     if (args.text_direction !== undefined) {
