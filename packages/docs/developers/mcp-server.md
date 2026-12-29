@@ -290,14 +290,14 @@ Settings tools never expose credentials, AI models, MCP connections, storage, or
 | `set_image_fill`      | Set an image fill from `image_data` (Base64 or a data URL), or from `image_path`, a file inside the MCP root                                                     |
 | `set_stroke`          | Set stroke color, weight, alignment                                                                                                                              |
 | `set_effects`         | Add shadow or blur effects                                                                                                                                       |
-| `update_node`         | Update position, size, rotation, opacity, corner radius, visibility, lock, name, text, font                                                                      |
+| `update_node`         | Update position, size, rotation, opacity, corner radius, visibility, lock, name, text, font, line height, letter spacing                                                                      |
 | `set_layout`          | Set auto-layout (flexbox) — direction, spacing, padding, alignment                                                                                               |
 | `set_constraints`     | Set resize constraints                                                                                                                                           |
 | `set_radius`          | Set corner radius (uniform or per-corner)                                                                                                                        |
 | `set_size_limits`     | Set min/max width and height constraints                                                                                                                         |
 | `set_text`            | Set text content of a `TEXT` node                                                                                                                                |
 | `set_font`            | Set font family and weight                                                                                                                                       |
-| `set_text_range`      | Set font properties on a character range                                                                                                                         |
+| `set_text_range`      | Set font properties, line height, or letter spacing on a character range                                                                                                                         |
 | `set_blend_mode`      | Set blend mode                                                                                                                                                   |
 | `set_text_properties` | Set text layout: alignment, auto-resize, text case, decoration, truncation                                                                                       |
 | `set_layout_child`    | Configure auto-layout child: sizing, grow, alignment, absolute positioning                                                                                       |

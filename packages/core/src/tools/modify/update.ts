@@ -1,19 +1,23 @@
+import { isEmptyObject } from 'es-toolkit'
 import * as v from 'valibot'
 
 import type { SceneNode } from '@open-pencil/scene-graph'
-import { styleDetachmentChanges } from '@open-pencil/scene-graph/shared-styles'
 import { appendAll } from '@open-pencil/std/arrays'
 
 import { assertNodeEditable } from '#core/editor/capabilities'
 import type { FigmaNodeProxy } from '#core/figma-api'
 import { applyLayerChanges, prepareFollowedFieldEdit } from '#core/figma-api/accessors/utils'
 import { graphOf } from '#core/figma-api/graph'
+import { textStyleChanges } from '#core/text/character/style'
 import {
   layoutAngle,
   layoutSkew,
   layoutFontSize,
   layoutLength,
   layoutPosition,
+  letterSpacingInput,
+  lineHeightInput,
+  textLength,
   toolNumber,
   nodeIdInputSchema,
   defineTool,
@@ -45,11 +49,28 @@ function resized(node: FigmaNodeProxy, width = node.width, height = node.height)
   return changed
 }
 
+/** The text fields the typography arguments set. */
+function typographyChanges(args: {
+  font_size?: number
+  font_weight?: number
+  line_height?: number | string
+  letter_spacing?: number | string
+}): Partial<SceneNode> {
+  const { font_size: fontSize, font_weight: fontWeight, line_height, letter_spacing } = args
+  const letterSpacing = letter_spacing === undefined ? null : textLength(letter_spacing)
+  return {
+    ...(fontSize !== undefined && { fontSize }),
+    ...(fontWeight !== undefined && { fontWeight }),
+    ...(line_height !== undefined && { lineHeight: textLength(line_height) }),
+    ...(letterSpacing && { letterSpacing })
+  }
+}
+
 export const updateNode = defineTool({
   name: 'update_node',
 
   description:
-    'Update properties of an existing node: position, size, rotation, skew, opacity, corner radius, visibility, lock, name, text, font.',
+    'Update properties of an existing node: position, size, rotation, skew, opacity, corner radius, visibility, lock, name, text, font, line height, letter spacing.',
   execution: { kind: 'sync', mutation: 'properties' },
   input: v.strictObject({
     id: nodeIdInputSchema,
@@ -83,18 +104,14 @@ export const updateNode = defineTool({
         v.pipe(v.number(), v.minValue(100), v.maxValue(900), v.description('Font weight (100-900)'))
       )
     ),
+    line_height: v.optional(lineHeightInput()),
+    letter_spacing: v.optional(letterSpacingInput()),
     name: v.optional(v.pipe(v.string(), v.description('Layer name')))
   }),
   execute: (figma, args) => {
     const node = figma.getNodeById(args.id)
     if (!node) return nodeNotFound(args.id)
     assertNodeEditable(graphOf(figma), args.id)
-    // Written to the layer directly, since the plugin setters need a loaded font; an edit to a
-    // text style's field leaves the style, as the editor's updates do.
-    const editTypography = (changes: Partial<SceneNode>) => {
-      const scene = graphOf(figma).getNode(args.id)
-      if (scene) graphOf(figma).updateNode(args.id, styleDetachmentChanges(scene, changes))
-    }
     const updated: string[] = []
     if (args.x !== undefined) {
       node.x = args.x
@@ -156,13 +173,14 @@ export const updateNode = defineTool({
       })
       updated.push('layoutDirection')
     }
-    if (args.font_size !== undefined) {
-      editTypography({ fontSize: args.font_size })
-      updated.push('fontSize')
-    }
-    if (args.font_weight !== undefined) {
-      editTypography({ fontWeight: args.font_weight })
-      updated.push('fontWeight')
+    const typography = typographyChanges(args)
+    const graph = graphOf(figma)
+    const scene = graph.getNode(args.id)
+    if (scene && !isEmptyObject(typography)) {
+      // Written as the plugin setters write it, without the loaded font they need.
+      const changes = textStyleChanges(scene, typography)
+      applyLayerChanges(graph, args.id, changes, figma.groupFitOptions)
+      appendAll(updated, Object.keys(typography))
     }
     return { id: args.id, updated }
   }

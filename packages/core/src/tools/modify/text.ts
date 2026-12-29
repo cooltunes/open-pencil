@@ -1,3 +1,4 @@
+import { isEmptyObject, omit } from 'es-toolkit'
 import * as v from 'valibot'
 
 import { parseColor } from '@open-pencil/scene-graph/color'
@@ -12,6 +13,9 @@ import { readMarkdown, type MarkdownReader } from '#core/text/markdown'
 import { collectNodeFontFaces } from '#core/text/requirements/collect'
 import {
   layoutFontSize,
+  letterSpacingInput,
+  lineHeightInput,
+  textLength,
   toolNumber,
   nodeIdInputSchema,
   defineTool,
@@ -166,7 +170,7 @@ function rangeFont(
 export const setFontRange = defineTool({
   name: 'set_text_range',
 
-  description: 'Set font properties for a text range.',
+  description: 'Set font properties, line height, or letter spacing for a text range.',
   execution: { kind: 'sync', mutation: 'properties' },
   input: v.strictObject({
     id: nodeIdInputSchema,
@@ -176,6 +180,8 @@ export const setFontRange = defineTool({
     size: v.optional(layoutFontSize('Font size')),
     style: v.optional(v.pipe(v.string(), v.description('Font style'))),
     variations: variationsInputSchema,
+    line_height: v.optional(lineHeightInput()),
+    letter_spacing: v.optional(letterSpacingInput()),
     color: v.optional(v.pipe(v.string(), v.description('Text color (hex)')))
   }),
   fonts: (figma, args) => {
@@ -183,16 +189,19 @@ export const setFontRange = defineTool({
     if (!node) return []
     const font = args.family || args.style || args.variations ? rangeFont(node, args) : null
     // A colour alone is a paint and lays nothing out, so text in a missing font can still take it.
-    const laysOut = font !== null || args.size !== undefined
+    const laysOut = [font ?? undefined, args.size, args.line_height, args.letter_spacing].some(
+      (value) => value !== undefined
+    )
     return [...(font ? [font] : []), ...(laysOut ? textFonts(figma, args.id) : [])]
   },
   execute: (figma, args) => {
     const node = figma.getNodeById(args.id)
     if (!node) return nodeNotFound(args.id)
     const { start, end } = args
-    if (!args.family && !args.size && !args.style && !args.variations && !args.color) {
+    if (isEmptyObject(omit(args, ['id', 'start', 'end']))) {
       return {
-        error: 'set_text_range needs at least one of family, size, style, variations, or color'
+        error:
+          'set_text_range needs at least one of family, size, style, variations, line_height, letter_spacing, or color'
       }
     }
     // The range methods reject an empty range or one past the text, before changing anything.
@@ -201,6 +210,10 @@ export const setFontRange = defineTool({
       if (args.family || args.style || args.variations) {
         node.setRangeFontName(start, end, rangeFont(node, args))
       }
+      if (args.line_height !== undefined)
+        node.setRangeLineHeight(start, end, textLength(args.line_height) ?? { unit: 'AUTO' })
+      const spacing = args.letter_spacing === undefined ? null : textLength(args.letter_spacing)
+      if (spacing) node.setRangeLetterSpacing(start, end, spacing)
       if (args.color) {
         node.setRangeFills(start, end, [
           { type: 'SOLID', color: parseColor(args.color, graphOf(figma).documentColorSpace) }

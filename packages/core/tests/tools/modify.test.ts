@@ -258,7 +258,8 @@ describe('set_text_range', () => {
       error: expect.stringContaining('Range outside of available characters')
     })
     expect(await runTool(figma, 'set_text_range', { id, start: 2, end: 2 })).toEqual({
-      error: 'set_text_range needs at least one of family, size, style, variations, or color'
+      error:
+        'set_text_range needs at least one of family, size, style, variations, line_height, letter_spacing, or color'
     })
     expect(getNodeOrThrow(graph, id).styleRuns).toEqual([])
   })
