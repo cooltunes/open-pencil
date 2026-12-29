@@ -117,7 +117,7 @@ export const diffShow = defineTool({
 export const diffApply = defineTool({
   name: 'apply_patch',
   description:
-    "Apply a patch from diff_nodes, preview_patch, or diff_changes. Each node must still have the patch's old values unless force is set, and nothing changes unless every hunk applies. Use dryRun to check first.",
+    'Apply a patch from diff_nodes, preview_patch, or diff_changes. Each node must still have the patch\'s old values unless force is set, and nothing changes unless every hunk applies. Use dryRun to check first. Values are JSX: a quoted attribute is taken as written, so write a line break as +text={"a\\nb"}, not +text="a\\nb".',
   execution: { kind: 'async', mutation: 'document' },
   input: v.strictObject({
     patch: v.pipe(
