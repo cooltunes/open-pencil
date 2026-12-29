@@ -4,7 +4,10 @@ import { createEditor } from '@open-pencil/core'
 import { exportFigFile, isFigPagePending } from '@open-pencil/core/io/formats/fig'
 import { initCodec } from '@open-pencil/kiwi/fig/codec'
 import { SceneGraph } from '@open-pencil/scene-graph'
-import { extendedCollectionFile } from '@open-pencil/test-support/fig/extended-collection'
+import {
+  extendedCollectionFile,
+  extendedCollectionRecords
+} from '@open-pencil/test-support/fig/extended-collection'
 import { repoPath } from '@open-pencil/test-support/paths'
 
 import { readFigDocument } from '@/app/document/io/fig'
@@ -49,6 +52,10 @@ test('leaves a Cover page unread until it is shown, then shows its layers', asyn
 
 test('names the extended collections whose values it cannot read, until dismissed', async () => {
   await readFigDocument(new File([await extendedCollectionFile()], 'brand.fig'))
+  expect(toast.toasts.value).toEqual([])
+
+  const withoutSize = extendedCollectionRecords().filter((record) => record.name !== 'Size')
+  await readFigDocument(new File([await extendedCollectionFile(withoutSize)], 'brand.fig'))
 
   expect(toast.toasts.value).toHaveLength(1)
   expect(toast.toasts.value[0]).toMatchObject({ variant: 'warning', sticky: true })
