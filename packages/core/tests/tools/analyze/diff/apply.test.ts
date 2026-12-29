@@ -117,3 +117,18 @@ test('apply_patch places two layers of a group as planned, though moving one mov
 
   expect([first.x, second.x, group.x, group.width]).toEqual([-50, 220, -50, 370])
 })
+
+test('apply_patch writes a line break only as its description says', async () => {
+  const graph = new SceneGraph()
+  const figma = new FigmaAPI(graph)
+  const page = expectDefined(graph.getPages()[0], 'page')
+  const { id } = graph.createNode('TEXT', page.id, { name: 'Note', text: 'x' })
+  const write = (source: string) =>
+    tool('apply_patch').execute(figma, { patch: `@@ /Note #${id}\n+${source}`, force: true })
+  expect(tool('apply_patch').description).toContain('+text={"a\\nb"}, not +text="a\\nb"')
+
+  await write('text={"a\\nb"}')
+  expect(graph.getNode(id)?.text).toBe('a\nb')
+  await write('text="a\\nb"')
+  expect(graph.getNode(id)?.text).toBe('a\\nb')
+})
