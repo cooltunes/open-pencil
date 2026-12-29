@@ -66,6 +66,7 @@ export const DEFAULT_HISTORY_LIMIT = 200
 export class UndoManager<C = unknown> {
   private undoStack: UndoStep<C>[] = []
   private redoStack: UndoStep<C>[] = []
+  private origin = randomHex(8)
   private batches: UndoEntry<C>[] = []
   private replaying = 0
   /** Edits opened with `openEdit` and not yet ended, oldest first, by id. */
@@ -205,6 +206,7 @@ export class UndoManager<C = unknown> {
   }
 
   clear(): void {
+    this.origin = randomHex(8)
     this.undoStack = []
     this.redoStack = []
     this.discardBatches()
@@ -366,6 +368,14 @@ export class UndoManager<C = unknown> {
     return this.undoStack.at(-1 - depth)
   }
 
+  /**
+   * Names the state before the oldest step kept, as a step's id names the one after it. It changes
+   * once undo no longer leads back there: the history was cleared, loaded, or dropped its oldest.
+   */
+  get originId(): string {
+    return this.origin
+  }
+
   /** The entry `depth` steps below the top of the redo stack, the next one Redo applies at 0. */
   peekRedo(depth = 0): UndoStep<C> | undefined {
     return this.redoStack.at(-1 - depth)
@@ -386,6 +396,7 @@ export class UndoManager<C = unknown> {
    */
   load(stacks: { undo: readonly UndoEntry<C>[]; redo: readonly UndoEntry<C>[] }): void {
     this.batches = []
+    this.origin = randomHex(8)
     this.undoStack = stacks.undo.map((step) => withId(step))
     this.redoStack = stacks.redo.map((step) => withId(step))
     this.trimUndoStack()
@@ -442,7 +453,9 @@ export class UndoManager<C = unknown> {
   private trimUndoStack(): void {
     if (!Number.isFinite(this.limit) || this.limit <= 0) return
     const overflow = this.undoStack.length - this.limit
-    if (overflow > 0) this.undoStack.splice(0, overflow)
+    if (overflow <= 0) return
+    this.undoStack.splice(0, overflow)
+    this.origin = randomHex(8)
   }
 }
 
