@@ -1,4 +1,5 @@
 import type { SceneGraph } from '@open-pencil/scene-graph'
+import { selectableModes } from '@open-pencil/scene-graph/variables'
 import {
   appliedVariableModes,
   type AppliedVariableMode,
@@ -21,7 +22,7 @@ export function collectionModeIds(graph: SceneGraph): CollectionModeIds {
   return new Map(
     [...graph.variableCollections.values()].map((collection) => [
       collection.id,
-      new Set(collection.modes.map((mode) => mode.modeId))
+      new Set(selectableModes(graph, collection).map((mode) => mode.modeId))
     ])
   )
 }

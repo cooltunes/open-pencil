@@ -1,6 +1,7 @@
 import { omit } from 'es-toolkit/object'
 
 import type { SceneGraph, Variable } from '@open-pencil/scene-graph'
+import { collectionHoldsMode } from '@open-pencil/scene-graph/variables'
 
 import {
   assertProxyEditable,
@@ -87,9 +88,9 @@ export function installVariableModeNodeProxyAccessors(
     setExplicitVariableModeForCollection: {
       value(this: ProxyThis, collection: CollectionRef, modeId: string): void {
         const id = collectionId(collection)
-        const found = graphOf(this).variableCollections.get(id)
+        const graph = graphOf(this)
         // Figma's message names the two ids the other way round.
-        if (!found?.modes.some((mode) => mode.modeId === modeId)) {
+        if (!graph.variableCollections.has(id) || !collectionHoldsMode(graph, id, modeId)) {
           throw new Error(
             `in setExplicitVariableModeForCollection: Could not find modeId ${id} in variable ` +
               `set with variableCollectionId: '${modeId}'`

@@ -2,12 +2,69 @@ import { appendAll } from '@open-pencil/std/arrays'
 
 import type { SceneGraph } from '../graph'
 import type { Color } from '../primitives'
-import type { Variable, VariableLiteral, VariableType, VariableValue } from '../types'
+import type {
+  Variable,
+  VariableCollection,
+  VariableCollectionMode,
+  VariableLiteral,
+  VariableType,
+  VariableValue
+} from '../types'
 import { MAX_FORMULA_DEPTH, VariableFormulaError } from './formula/tree'
 import { resolveVariableValue, variableValueReferences } from './value'
 
 function defaultModeId(graph: SceneGraph, collectionId: string): string {
   return graph.variableCollections.get(collectionId)?.defaultModeId ?? ''
+}
+
+/** Whether `collection` extends the collection with this ID, directly or through others. */
+function extendsCollection(
+  graph: SceneGraph,
+  collection: VariableCollection,
+  collectionId: string
+): boolean {
+  const seen = new Set<string>()
+  let parentId = collection.extension?.parentCollectionId
+  while (parentId !== undefined && !seen.has(parentId)) {
+    if (parentId === collectionId) return true
+    seen.add(parentId)
+    parentId = graph.variableCollections.get(parentId)?.extension?.parentCollectionId
+  }
+  return false
+}
+
+/**
+ * The modes a layer can be set to for a collection: its own, then those of the collections that
+ * extend it, named after theirs.
+ */
+export function selectableModes(
+  graph: SceneGraph,
+  collection: VariableCollection
+): VariableCollectionMode[] {
+  const extended = [...graph.variableCollections.values()].filter(
+    (candidate) => !candidate.deleted && extendsCollection(graph, candidate, collection.id)
+  )
+  return [
+    ...collection.modes,
+    ...extended.flatMap(({ name, modes }) =>
+      modes.map((mode) => ({ ...mode, name: modes.length > 1 ? `${name} / ${mode.name}` : name }))
+    )
+  ]
+}
+
+/** The collection extending `collectionId` that has this mode, if one does. */
+export function extensionWithMode(
+  graph: SceneGraph,
+  collectionId: string,
+  modeId: string
+): VariableCollection | undefined {
+  for (const collection of graph.variableCollections.values())
+    if (
+      collection.modes.some((mode) => mode.modeId === modeId) &&
+      extendsCollection(graph, collection, collectionId)
+    )
+      return collection
+  return undefined
 }
 
 /**
@@ -25,7 +82,7 @@ export function getNodeVariableModeId(
 }
 
 /**
- * Whether a mode set for a collection still picks one of its modes. A layer keeps a mode its
+ * Whether a mode set for a collection still picks one of its modes, or of one extending it. A layer keeps a mode its
  * collection removed, as Figma keeps it, and resolves as if none were set (live-verified); a
  * collection the document does not hold, such as an unloaded library's, keeps every mode.
  */
@@ -35,7 +92,11 @@ export function collectionHoldsMode(
   modeId: string
 ): boolean {
   const collection = graph.variableCollections.get(collectionId)
-  return !collection || collection.modes.some((mode) => mode.modeId === modeId)
+  return (
+    !collection ||
+    collection.modes.some((mode) => mode.modeId === modeId) ||
+    extensionWithMode(graph, collectionId, modeId) !== undefined
+  )
 }
 
 /** The nearest mode set on a node or an ancestor for a collection, or null where none is. */
@@ -51,6 +112,14 @@ export function getNodeExplicitVariableModeId(
     node = node.parentId ? graph.nodes.get(node.parentId) : undefined
   }
   return null
+}
+
+/** Every value a variable has: in its own modes, and those extended collections give it. */
+function variableValues(graph: SceneGraph, variable: Variable): VariableValue[] {
+  const values = Object.values(variable.valuesByMode)
+  for (const { extension } of graph.variableCollections.values())
+    appendAll(values, Object.values(extension?.variableOverrides[variable.id] ?? {}))
+  return values
 }
 
 /**
@@ -70,7 +139,7 @@ export function collectionsResolving(
     const variable = graph.variables.get(id)
     if (!variable) continue
     collections.add(variable.collectionId)
-    for (const value of Object.values(variable.valuesByMode))
+    for (const value of variableValues(graph, variable))
       appendAll(pending, variableValueReferences(value))
   }
   return collections
@@ -253,7 +322,18 @@ export function variableValueInMode(
   modeId: string
 ): VariableValue | undefined {
   const values = variable.valuesByMode
-  if (Object.hasOwn(values, modeId)) return values[modeId]
+  const seen = new Set<string>()
+  let mode: string | undefined = modeId
+  // A mode of an extending collection without a value here takes its parent mode's.
+  while (mode !== undefined && !seen.has(mode)) {
+    if (Object.hasOwn(values, mode)) return values[mode]
+    seen.add(mode)
+    const id: string = mode
+    const extended = extensionWithMode(graph, variable.collectionId, id)
+    const own = extended?.extension?.variableOverrides[variable.id]?.[id]
+    if (own !== undefined) return own
+    mode = extended?.modes.find((candidate) => candidate.modeId === id)?.parentModeId
+  }
   const defaultMode = graph.variableCollections.get(variable.collectionId)?.defaultModeId ?? ''
   if (Object.hasOwn(values, defaultMode)) return values[defaultMode]
   return Object.values(values).at(0)

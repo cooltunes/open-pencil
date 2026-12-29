@@ -20,6 +20,8 @@ import type {
   SceneGraph,
   SceneNode,
   VariableFormulaNode,
+  Variable,
+  VariableCollection,
   VariableCollectionMode,
   VariableValue
 } from '@open-pencil/scene-graph'
@@ -104,6 +106,90 @@ export function assignVariableGuids(
         keepsGuid
       )
       varIdToGuid.set(varId, varGuid)
+    }
+    for (const varId of Object.keys(col.extension?.variableOverrides ?? {}))
+      varIdToGuid.set(
+        overrideKey(colId, varId),
+        claimNewGuid(0, localIdCounter, assignedGuidValues)
+      )
+  }
+}
+
+/** Where a write keeps the GUID of the value a collection gives a parent's variable. */
+const overrideKey = (collectionId: string, variableId: string) => `${collectionId}/${variableId}`
+
+/** What an extended collection's record and modes say of the collection it extends. */
+function extensionFields(
+  graph: SceneGraph,
+  collection: VariableCollection,
+  ids: ReadonlyMap<string, GUID>,
+  modes: ReadonlyMap<string, GUID>
+) {
+  const parent =
+    collection.extension && graph.variableCollections.get(collection.extension.parentCollectionId)
+  if (!parent) return { set: {}, mode: () => ({}) }
+  const parentSet = resourceReference(parent, ids)
+  return {
+    set: {
+      backingVariableSetId: parentSet,
+      isCollectionExtendable: true,
+      inheritedVariableIds: {
+        variableIds: parent.variableIds.flatMap((id) => {
+          const variable = graph.variables.get(id)
+          return variable ? [{ variableId: resourceReference(variable, ids) }] : []
+        })
+      }
+    },
+    mode: ({ parentModeId }: VariableCollectionMode) =>
+      parentModeId
+        ? {
+            parentVariableSetId: parentSet,
+            parentModeId: modes.get(parentModeId) ?? stringToGuid(parentModeId)
+          }
+        : {}
+  }
+}
+
+/** A variable or collection as other records name it: by its library key, as Figma does. */
+function resourceReference(
+  { id, key, version }: Pick<Variable | VariableCollection, 'id' | 'key' | 'version'>,
+  ids: ReadonlyMap<string, GUID>
+) {
+  return key ? { assetRef: { key, version } } : { guid: ids.get(id) ?? stringToGuid(id) }
+}
+
+/** The values extended collections give their parent's variables, but for those `kept` has. */
+function appendVariableOverrides(
+  graph: SceneGraph,
+  changes: NodeChange[],
+  parent: GUID,
+  ids: Map<string, GUID>,
+  modes: Map<string, GUID>,
+  nextPosition: () => string,
+  kept: ReadonlySet<string>
+): void {
+  for (const collection of graph.variableCollections.values()) {
+    for (const [variableId, values] of Object.entries(
+      collection.extension?.variableOverrides ?? {}
+    )) {
+      const key = overrideKey(collection.id, variableId)
+      const guid = ids.get(key)
+      const variable = graph.variables.get(variableId)
+      if (kept.has(key) || !guid || !variable) continue
+      changes.push({
+        guid,
+        parentIndex: { guid: parent, position: nextPosition() },
+        type: 'VARIABLE_OVERRIDE',
+        phase: 'CREATED',
+        variableSetID: { guid: ids.get(collection.id) ?? stringToGuid(collection.id) },
+        overriddenVariableId: resourceReference(variable, ids),
+        variableDataValues: {
+          entries: Object.entries(values).map(([mode, value]) => ({
+            modeID: modes.get(mode) ?? stringToGuid(mode),
+            variableData: variableValueToKiwi(graph, value, variable.type, ids, modes)
+          }))
+        }
+      })
     }
   }
 }
@@ -271,6 +357,7 @@ export function appendVariableNodeChanges(
   const modeKey = (modeId: string) => guidToString(modes.get(modeId) ?? stringToGuid(modeId))
   for (const collection of graph.variableCollections.values()) {
     const guid = ids.get(collection.id) ?? stringToGuid(collection.id)
+    const extension = extensionFields(graph, collection, ids, modes)
     changes.push({
       guid,
       parentIndex: { guid: parent, position: nextPosition() },
@@ -283,9 +370,11 @@ export function appendVariableNodeChanges(
         ({ mode, sortPosition }) => ({
           id: modes.get(mode.modeId) ?? stringToGuid(mode.modeId),
           name: mode.name,
-          sortPosition
+          sortPosition,
+          ...extension.mode(mode)
         })
       ),
+      ...extension.set,
       pluginData: collectionPluginDataNodeChange(collection, modeKey),
       key: collection.key,
       version: collection.version,
@@ -323,6 +412,12 @@ export function appendVariableNodeChanges(
       })
     }
   }
+  const kept = new Set(
+    unread.flatMap(({ collectionId, variableId }) =>
+      collectionId && variableId ? [overrideKey(collectionId, variableId)] : []
+    )
+  )
+  appendVariableOverrides(graph, changes, parent, ids, modes, nextPosition, kept)
   for (const { record, collectionId } of unread) {
     // One the file already left without a collection stays as it was.
     if (collectionId && !graph.variableCollections.has(collectionId)) continue
