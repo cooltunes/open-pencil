@@ -493,7 +493,7 @@ export function registerTools(mcpServer: McpServer, options: RegisterToolsOption
         const { target } = splitAutomationTarget(args)
         const res = await sendCommand(sendRPC, command, {
           ...target,
-          ...(args.to === undefined ? {} : { to: args.to }),
+          ...('to' in args ? { to: args.to } : {}),
           agent: agent(context, args)
         })
         return ok(withTarget({ ...(res.result as RPCJSONObject | undefined) }, res))
