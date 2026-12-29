@@ -21,6 +21,39 @@ function themed() {
 }
 
 describe('variable mode tools', () => {
+  test('a mode of a collection that extends the theme is set and listed with the theme’s', async () => {
+    const { graph, figma, frame, theme, light, dark } = themed()
+    graph.addCollection({
+      id: 'brand',
+      name: 'Brand',
+      modes: [
+        { modeId: 'brand-light', name: 'Light', parentModeId: light },
+        { modeId: 'brand-dark', name: 'Dark', parentModeId: dark }
+      ],
+      defaultModeId: 'brand-light',
+      variableIds: [],
+      extension: { parentCollectionId: theme.id, variableOverrides: {} }
+    })
+    const mode = 'Brand / Dark'
+    expect(
+      await setVariableMode.execute(figma, { ids: [frame.id], collection: 'Theme', mode })
+    ).toMatchObject({ collection_id: theme.id, mode_id: 'brand-dark', mode })
+    expect(await getVariableModes.execute(figma, { id: frame.id })).toMatchObject({
+      modes: [
+        {
+          collection: 'Theme',
+          mode,
+          modes: [
+            { name: 'Light' },
+            { name: 'Dark' },
+            { name: 'Brand / Light' },
+            { name: 'Brand / Dark' }
+          ]
+        }
+      ]
+    })
+  })
+
   test('a frame shown in a mode by name passes it to its children', async () => {
     const { graph, figma, frame, child, theme, dark } = themed()
     expect(

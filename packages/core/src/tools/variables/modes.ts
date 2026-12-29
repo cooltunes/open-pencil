@@ -1,7 +1,7 @@
 import * as v from 'valibot'
 
 import type { SceneGraph, VariableCollection } from '@open-pencil/scene-graph'
-import { lookupCollection, lookupMode } from '@open-pencil/scene-graph/variables'
+import { lookupCollection, lookupMode, selectableModes } from '@open-pencil/scene-graph/variables'
 
 import type { FigmaAPI } from '#core/figma-api'
 import { graphOf } from '#core/figma-api/graph'
@@ -22,8 +22,13 @@ function findCollection(graph: SceneGraph, ref: string): VariableCollection | { 
 }
 
 /** The mode of `collection` named by ID or by its one exact name, or what to say when there is none. */
-function findModeId(collection: VariableCollection, ref: string): string | { error: string } {
-  const found = lookupMode(collection, ref)
+function findModeId(
+  graph: SceneGraph,
+  collection: VariableCollection,
+  ref: string
+): string | { error: string } {
+  const modes = selectableModes(graph, collection)
+  const found = lookupMode({ modes }, ref)
   if (found.kind === 'found') return found.value.modeId
   if (found.kind === 'ambiguous') {
     const modeIds = found.matches.map((mode) => mode.modeId).join(', ')
@@ -31,12 +36,16 @@ function findModeId(collection: VariableCollection, ref: string): string | { err
       error: `Collection "${collection.name}" has several modes named "${ref}"; name one by ID: ${modeIds}`
     }
   }
-  const names = collection.modes.map((candidate) => `"${candidate.name}"`).join(', ')
+  const names = modes.map((candidate) => `"${candidate.name}"`).join(', ')
   return { error: `Collection "${collection.name}" has no mode "${ref}"; its modes: ${names}` }
 }
 
-function modeName(collection: VariableCollection, modeId: string): string | null {
-  return collection.modes.find((mode) => mode.modeId === modeId)?.name ?? null
+function modeName(
+  graph: SceneGraph,
+  collection: VariableCollection,
+  modeId: string
+): string | null {
+  return selectableModes(graph, collection).find((mode) => mode.modeId === modeId)?.name ?? null
 }
 
 export const setVariableMode = defineTool({
@@ -57,7 +66,7 @@ export const setVariableMode = defineTool({
   execute: (figma, args) => {
     const collection = findCollection(graphOf(figma), args.collection)
     if ('error' in collection) return collection
-    const modeId = args.mode === null ? null : findModeId(collection, args.mode)
+    const modeId = args.mode === null ? null : findModeId(graphOf(figma), collection, args.mode)
     if (modeId !== null && typeof modeId !== 'string') return modeId
     const nodes = args.ids.map((id) => figma.getNodeById(id))
     const missing = args.ids.filter((_, index) => !nodes[index])
@@ -71,7 +80,7 @@ export const setVariableMode = defineTool({
       ids: args.ids,
       collection_id: collection.id,
       mode_id: modeId,
-      mode: modeId === null ? null : modeName(collection, modeId)
+      mode: modeId === null ? null : modeName(graphOf(figma), collection, modeId)
     }
   }
 })
@@ -80,16 +89,20 @@ function layerModes(figma: FigmaAPI, id: string) {
   const graph = graphOf(figma)
   const node = graph.getNode(id)
   if (!node) return null
-  return graph.getLiveCollections().map((collection) => {
+  const collections = graph.getLiveCollections().filter((collection) => !collection.extension)
+  return collections.map((collection) => {
     const own = node.variableModes[collection.id]
     const modeId = graph.getNodeVariableModeId(id, collection.id)
     return {
       collection_id: collection.id,
       collection: collection.name,
       mode_id: modeId,
-      mode: modeName(collection, modeId),
+      mode: modeName(graph, collection, modeId),
       inherited: !own,
-      modes: collection.modes.map((mode) => ({ id: mode.modeId, name: mode.name }))
+      modes: selectableModes(graph, collection).map((mode) => ({
+        id: mode.modeId,
+        name: mode.name
+      }))
     }
   })
 }

@@ -1,6 +1,7 @@
 import type { SceneGraph, SceneNode } from '@open-pencil/scene-graph'
 import { instanceLayerSource, overriddenFields } from '@open-pencil/scene-graph/instances'
 import { variableModeOverrideCollection } from '@open-pencil/scene-graph/instances/overrides'
+import { extensionWithMode } from '@open-pencil/scene-graph/variables'
 
 import type { FigVariableModeMap } from '../variable/maps'
 import { parseGuidOrNull, type KiwiNodeChange, type SceneNodeToKiwiContext } from './context'
@@ -21,7 +22,17 @@ function modeEntry(
     return [{ variableSetID: { guid: collectionGuid } }]
   }
   const modeGuid = context.modeIdToGuid?.get(modeId) ?? parseGuidOrNull(modeId)
-  return modeGuid ? [{ variableSetID: { guid: collectionGuid }, variableModeID: modeGuid }] : []
+  if (!modeGuid) return []
+  const extension = extensionWithMode(context.graph, collectionId, modeId)
+  const extensionGuid =
+    extension && (context.varIdToGuid?.get(extension.id) ?? parseGuidOrNull(extension.id))
+  return [
+    {
+      variableSetID: { guid: collectionGuid },
+      variableModeID: modeGuid,
+      ...(extensionGuid ? { variableSetExtensionID: { guid: extensionGuid } } : {})
+    }
+  ]
 }
 
 function setsOwnModes(graph: SceneGraph, node: SceneNode): boolean {

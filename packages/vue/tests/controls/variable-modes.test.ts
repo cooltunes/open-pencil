@@ -105,6 +105,31 @@ describe('variable mode choices', () => {
     expect(variableModeChoices(editor, [node(unbound.id)])).toEqual([])
   })
 
+  test('offer the modes of a collection extending one with it, not on their own', () => {
+    const { editor, graph, theme, light, dark, outer, node } = setup()
+    graph.addCollection({
+      id: 'brand',
+      name: 'Brand',
+      modes: [
+        { modeId: 'brand-light', name: 'Light', parentModeId: light },
+        { modeId: 'brand-dark', name: 'Dark', parentModeId: dark }
+      ],
+      defaultModeId: 'brand-light',
+      variableIds: [],
+      extension: { parentCollectionId: theme.id, variableOverrides: {} }
+    })
+    setVariableMode(editor, [node(outer.id)], theme.id, 'brand-dark')
+    const choices = variableModeChoices(editor, [node(outer.id)])
+    expect(choices.map((choice) => choice.collectionId)).toEqual([theme.id])
+    expect(choices[0]?.value).toBe('brand-dark')
+    expect(choices[0]?.modes.map((mode) => mode.name)).toEqual([
+      'Light',
+      'Dark',
+      'Brand / Light',
+      'Brand / Dark'
+    ])
+  })
+
   test('offer a deleted collection only where its variables are still bound', () => {
     const { editor, graph, theme, page, outer, plain, node } = setup()
     graph.addCollection({ ...theme, deleted: true })

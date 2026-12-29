@@ -50,15 +50,12 @@ import { foldVariantPropertyCopies, type PropertyCopies } from './component/link
 import { keepMissingComponent, missingComponentProps } from './component/missing'
 import { linkComponentPropertyValues, resolveVariantPropertyValues } from './component/values'
 import type { ComponentConstruction } from './components'
+import { readExtendedCollections } from './extensions'
 import { applyDocumentMetadata } from './metadata'
 import { createArchiveDocumentReader, createDocumentReader } from './read'
 import { mergeSavedOrder } from './saved-order'
 import { restoreBakedShaderEffects } from './shaders/effects'
-import {
-  materializeVariableResources,
-  reportVariableOverrides,
-  type VariableReadReporters
-} from './variables'
+import { materializeVariableResources, type VariableReadReporters } from './variables'
 import { recordMapWrites } from './writes'
 
 export interface DocumentAssemblyOptions extends InterpretInstanceOptions, VariableReadReporters {
@@ -228,15 +225,17 @@ function createAssemblyState(
   }
   graph.videos = new Map(options.archiveVideos)
   graph.applyImportedStateDuring(
-    () =>
-      materializeVariableResources(graph, reader.resources, {
+    () => {
+      const { resources, variableOverrides } = reader
+      materializeVariableResources(graph, resources, {
         onUnsupported: options.onUnsupportedResource,
         onUnsupportedExpression: options.onUnsupportedVariableExpression,
         onUnsupportedType: options.onUnsupportedVariableType
-      }),
+      })
+      readExtendedCollections(graph, { resources, variableOverrides }, options)
+    },
     () => mintImportedId(state)
   )
-  reportVariableOverrides(reader, options)
   for (const page of graph.getPages()) graph.deleteNode(page.id)
   return state
 }

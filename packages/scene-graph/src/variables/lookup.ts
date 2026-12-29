@@ -22,7 +22,7 @@ export function lookupCollection(graph: SceneGraph, ref: string): NamedLookup<Va
 
 /** The mode of `collection` with this ID or, failing that, the one with this exact name. */
 export function lookupMode(
-  collection: VariableCollection,
+  collection: Pick<VariableCollection, 'modes'>,
   ref: string
 ): NamedLookup<VariableCollectionMode> {
   const byId = collection.modes.find((mode) => mode.modeId === ref)

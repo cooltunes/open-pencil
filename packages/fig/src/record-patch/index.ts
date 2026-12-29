@@ -50,6 +50,8 @@ export interface FigUnreadVariable {
   record: NodeChange
   /** Absent when the record names no collection the file holds. */
   collectionId?: string
+  /** For a value an extended collection gives a variable, that variable. */
+  variableId?: string
 }
 
 export interface FigArchiveRecordInfo {
@@ -63,7 +65,7 @@ export interface FigArchiveRecordInfo {
   documentId: string | null
   /**
    * Variable records the reader leaves out of the document, such as one of a type OpenPencil does
-   * not model; a save writes them back as they are.
+   * not model, and the values extended collections give their parent's; a save writes them back as they are.
    */
   unreadVariables: FigUnreadVariable[]
   /**
@@ -125,6 +127,8 @@ export function figArchiveRecordInfo(archive: {
   records: readonly NodeChange[]
   /** The variable and collection records, whole; `records` may hold only their headers. */
   resources: readonly NodeChange[]
+  /** The values extended collections give their parent's variables, whole. */
+  variableOverrides: readonly NodeChange[]
   slotContent: readonly NodeChange[]
   blobs: readonly Uint8Array[]
   imageHashes: readonly string[]
@@ -138,7 +142,7 @@ export function figArchiveRecordInfo(archive: {
     imageHashes: [...archive.imageHashes],
     documentId: guidKey(archive.records.find((record) => record.type === 'DOCUMENT')?.guid) ?? null,
     slotContent: withCitedBlobs(archive.slotContent, archive.blobs),
-    unreadVariables: unreadVariables(archive.resources),
+    unreadVariables: unreadVariables(archive.resources, archive.variableOverrides),
     duplicateResources: duplicateResourceIds(archive.records)
   }
 }
@@ -162,10 +166,13 @@ function withCitedBlobs(
   return { records: renumbered, blobs }
 }
 
-function unreadVariables(resources: readonly NodeChange[]): FigUnreadVariable[] {
+function unreadVariables(
+  resources: readonly NodeChange[],
+  variableOverrides: readonly NodeChange[]
+): FigUnreadVariable[] {
   const resolve = createResourceResolver(resources)
   const modesOf = collectionModeIds(resources)
-  return resources
+  const unread = resources
     .filter(
       (record) => record.type === 'VARIABLE' && !isModeledVariableType(record.variableResolvedType)
     )
@@ -173,6 +180,12 @@ function unreadVariables(resources: readonly NodeChange[]): FigUnreadVariable[] 
       const collectionId = variableCollectionId(record, resolve, modesOf)
       return collectionId ? { record, collectionId } : { record }
     })
+  const overrides = variableOverrides.map((record) => ({
+    record,
+    collectionId: resolve(record.variableSetID),
+    variableId: resolve(record.overriddenVariableId)
+  }))
+  return [...unread, ...overrides]
 }
 
 function varUint(value: number): Uint8Array {

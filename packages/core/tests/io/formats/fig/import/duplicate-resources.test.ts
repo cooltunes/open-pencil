@@ -23,6 +23,7 @@ async function opened(bytes: Uint8Array): Promise<SceneGraph> {
 function duplicates(bytes: Uint8Array): string[] {
   const parsed = parseFigBuffer(bytes.slice().buffer)
   return figArchiveRecordInfo({
+    variableOverrides: [],
     records: parsed.nodeChanges,
     resources: [],
     slotContent: [],

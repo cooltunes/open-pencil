@@ -394,7 +394,22 @@ export interface NodeChange {
   variableConsumptionMap?: { entries?: VariableConsumptionEntry[] }
   // fig.kiwi declares this as the same VariableDataMap as variableConsumptionMap.
   parameterConsumptionMap?: { entries?: VariableConsumptionEntry[] }
-  variableSetModes?: Array<{ id: GUID; name: string; sortPosition?: string }>
+  variableSetModes?: Array<{
+    id: GUID
+    name: string
+    sortPosition?: string
+    /** On an extended collection's mode: its parent's collection and mode. */
+    parentVariableSetId?: { guid?: GUID; assetRef?: { key: string; version?: string } }
+    parentModeId?: GUID
+  }>
+  /** The collection an extended collection extends. */
+  backingVariableSetId?: { guid?: GUID; assetRef?: { key: string; version?: string } }
+  isCollectionExtendable?: boolean
+  inheritedVariableIds?: {
+    variableIds?: Array<{
+      variableId?: { guid?: GUID; assetRef?: { key: string; version?: string } }
+    }>
+  }
   variableSetID?: { guid?: GUID; assetRef?: { key: string; version?: string } }
   overriddenVariableId?: { guid?: GUID; assetRef?: { key: string; version?: string } }
   variableResolvedType?: string

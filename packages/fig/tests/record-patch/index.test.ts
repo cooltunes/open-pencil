@@ -473,6 +473,7 @@ describe('what the archive tells a save', () => {
     }) as NodeChange
   const info = (extra: Partial<Parameters<typeof figArchiveRecordInfo>[0]>) =>
     figArchiveRecordInfo({
+      variableOverrides: [],
       records: [],
       resources: [],
       slotContent: [],

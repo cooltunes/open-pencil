@@ -7,6 +7,8 @@ export interface FigVariableModeMap {
   entries?: Array<{
     variableSetID?: { guid?: GUID }
     variableModeID?: GUID
+    /** The extended collection the mode belongs to, when not the one it is set for. */
+    variableSetExtensionID?: { guid?: GUID }
   }>
 }
 
